@@ -314,12 +314,21 @@ def verb_ticket(flags: Dict[str, str]) -> None:
         emit({"ok": verified, "result": result, "reason": reason})
         if not verified:
             sys.exit(2)
-    elif sub in ("sync", "verify-source", "migrate"):
+    elif sub in ("sync", "verify-source", "migrate", "audit", "redact"):
         items = ticket_source.list_ticket_ids(ROOT) if flags.get("all") or sub == "migrate" else [tid]
         if sub == "migrate":
             results = [ticket_source.migrate(ROOT, item, overwrite="overwrite" in flags) for item in items]
         elif sub == "sync":
             results = [ticket_source.sync(ROOT, item) for item in items]
+        elif sub == "audit":
+            findings = ticket_source.audit(ROOT, None if flags.get("all") else tid)
+            emit({"ok": not findings, "findings": findings})
+            if findings:
+                sys.exit(1)
+            return
+        elif sub == "redact":
+            emit(ticket_source.redact_sources(ROOT, None if flags.get("all") else tid))
+            return
         else:
             results = [ticket_source.verify(ROOT, item) for item in items]
         # verify-source 是只读报告：不一致是结论（in_sync=false），只有「没法检查」才算失败。
@@ -337,7 +346,7 @@ def verb_ticket(flags: Dict[str, str]) -> None:
 def _first_positional() -> str:
     for token in sys.argv[1:]:
         if not token.startswith("-"):
-            if token in ("create", "show", "comments", "verify-latest", "sync", "verify-source", "migrate", "add", "add-comment"):
+            if token in ("create", "show", "comments", "verify-latest", "sync", "verify-source", "migrate", "audit", "redact", "add", "add-comment"):
                 return token
     return ""
 
@@ -1880,6 +1889,8 @@ verbs:
   ticket sync [--ticket <id>] --all     # 按源文件重建 _state.json 投影
   ticket verify-source [--ticket <id>]  # 比对源与投影，列出不一致字段（只读）
   ticket migrate [--all] [--overwrite]  # 把已有工单的投影迁成源文件
+  ticket audit [--ticket <id>] --all    # 查源文件里的本机路径/内网地址（只读，有命中退 1）
+  ticket redact [--ticket <id>] --all   # 把源文件里的指纹换成 ~ / <LAN-IP>（修复动作）
   comment add --ticket <id> --anchor <a> --content ... | --file <f>
   sds enter --mode verify|generate        # P1 入口（状态机 enter_sds）
   sds validate [--confirm] | render | build-comment | bridge | backfill-resolve --action synced|declined | review --action refresh|supply

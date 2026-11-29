@@ -61,5 +61,42 @@ class LeakScanTests(unittest.TestCase):
         self.assertIsNone(module.LOCAL_PATH.search("/home/hive/.beeline"))
 
 
+    def test_scanner_covers_ticket_source_files(self) -> None:
+        """工单源文件（tickets/**）也在发布面上：JSON 里的指纹必须被扫出来。
+
+        源文件是 0.1.0 才进版本库的目录，之前只有 `.data-dev/`（被忽略）里的投影，
+        所以这条补上"新目录也在扫描范围内"的证据。
+        """
+        import importlib.util
+        import json
+        import tempfile
+
+        spec = importlib.util.spec_from_file_location("scan_leaks_under_test", SCANNER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)  # type: ignore[union-attr]
+
+        ip = ".".join(["10", "9", "9", "9"])
+        win_path = "C:" + chr(92) + "Users" + chr(92) + "someone" + chr(92) + "x"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ticket_dir = root / "tickets" / "T-0001"
+            ticket_dir.mkdir(parents=True)
+            payload = {
+                "ticket": "T-0001",
+                "next_action": f"去 {win_path} 看",
+                "description_md": f"连 {ip} 上的库",
+            }
+            probe = ticket_dir / "ticket-state.json"
+            probe.write_text(
+                json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            findings = module.scan_files([probe])
+
+        labels = {label for _, _, label, _ in findings}
+        self.assertIn("本机路径", labels)
+        self.assertIn("内网地址", labels)
+
+
 if __name__ == "__main__":
     unittest.main()

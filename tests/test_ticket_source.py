@@ -163,5 +163,75 @@ class MigrationTests(TicketSourceCase):
         self.assertEqual(self.read_source()["title"], "来自旧投影的标题")
 
 
+class PublishSurfaceTests(TicketSourceCase):
+    """源文件属于发布面：进版本库、会被推到公开仓库，所以写入口就脱敏。
+
+    工单的描述、备注、下一步都是自由文本，粘贴一句带用户名的绝对路径就漏一次环境指纹。
+    这里固定三条：写的时候脱掉、历史文件查得出来、查出来后能洗干净且源与投影仍一致。
+    """
+
+    # 探针串在运行时拼，不写字面量：这个文件本身也在发布面上
+    WIN = "C:" + chr(92) + "Users" + chr(92) + "someone" + chr(92) + "orders.csv"
+    LAN = ".".join(["10", "1", "2", "3"])
+
+    def plant(self, field: str, value: str) -> None:
+        data = self.read_source()
+        data[field] = value
+        self.source_path().write_text(
+            json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
+    def test_write_redacts_local_path_and_private_ip(self) -> None:
+        self.plant("description_md", f"描述里粘了 {self.WIN}\n顺手写了 {self.LAN}")
+
+        proc = run_engine(self.root, "ticket", "redact", "--ticket", TICKET)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+        cleaned = self.source_path().read_text(encoding="utf-8")
+        self.assertNotIn("someone", cleaned)
+        self.assertNotIn(self.LAN, cleaned)
+        self.assertIn("~", cleaned)
+        self.assertIn("<LAN-IP>", cleaned)
+
+        audit = run_engine(self.root, "ticket", "audit", "--ticket", TICKET)
+        self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+        self.assertTrue(json.loads(audit.stdout)["ok"])
+
+    def test_audit_flags_a_planted_fingerprint(self) -> None:
+        self.plant("next_action", f"去 {self.WIN} 看")
+
+        proc = run_engine(self.root, "ticket", "audit", "--ticket", TICKET)
+        self.assertNotEqual(proc.returncode, 0, "有指纹时 audit 必须非 0 退出")
+        payload = json.loads(proc.stdout)
+        self.assertFalse(payload["ok"])
+        self.assertTrue(payload["findings"])
+        self.assertEqual(payload["findings"][0]["placeholder"], "~")
+
+    def test_redaction_keeps_source_and_projection_identical(self) -> None:
+        # 脱敏必须发生在写源之前/同时，否则源洗净了、投影还是脏的，verify-source 会报 diff
+        self.plant("next_action", f"去 {self.WIN} 看")
+
+        proc = run_engine(self.root, "ticket", "redact", "--ticket", TICKET)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+        verify = run_engine(self.root, "ticket", "verify-source", "--ticket", TICKET)
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertTrue(json.loads(verify.stdout)["results"][0]["in_sync"])
+        self.assertNotIn("someone", self.projection_path().read_text(encoding="utf-8"))
+
+    def test_engine_write_path_redacts_before_dumping(self) -> None:
+        # 引擎自己写状态时（save）也要脱敏：直接调 ticket_source.save
+        sys.path.insert(0, str(REPO / "engine"))
+        self.addCleanup(sys.path.remove, str(REPO / "engine"))
+        from core import ticket_source  # noqa: PLC0415 - 引擎包不在仓库根，按需挂路径
+
+        state = self.read_source()
+        state["title"] = f"标题里有 {self.WIN}"
+        result = ticket_source.save(self.root, TICKET, state)
+        self.assertTrue(result.get("redacted"), "save 应当报告脱敏命中")
+        self.assertNotIn("someone", self.source_path().read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

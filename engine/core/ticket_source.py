@@ -16,13 +16,29 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import context
 
 SOURCE_DIR = "tickets"
 SOURCE_FILE = "ticket-state.json"
+
+# 源文件要进版本库、最终出现在公开仓库里，所以它属于"发布面"。
+# 工单的描述、备注、下一步都是自由文本，粘贴一句带用户名的绝对路径就漏一次环境指纹，
+# 因此在写入口就脱敏，而不是等到发布时再靠扫描器拦。
+LOCAL_PATH = re.compile(
+    r"[A-Za-z]:\\Users\\[^\\\s\"']+"
+    r"|/mnt/[a-z]/Users/[^/\s\"']+"
+    r"|/home/(?!hive/)[a-z][^/\s\"']*"
+)
+PRIVATE_IP = re.compile(
+    r"\b(?:10(?:\.\d{1,3}){3}"
+    r"|192\.168(?:\.\d{1,3}){2}"
+    r"|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})\b"
+)
+REDACTIONS = ((LOCAL_PATH, "~"), (PRIVATE_IP, "<LAN-IP>"))
 
 
 # --------------------------------------------------------------------- 路径
@@ -56,6 +72,83 @@ def list_ticket_ids(root: Path) -> list:
     return ids
 
 
+def redact_text(text: str) -> Tuple[str, List[Dict[str, str]]]:
+    """把环境指纹换成占位符，返回（脱敏后文本, 命中清单）。幂等。"""
+    hits: List[Dict[str, str]] = []
+    result = text
+    for pattern, placeholder in REDACTIONS:
+        for match in pattern.finditer(result):
+            hits.append({"placeholder": placeholder, "hit": match.group(0)})
+        result = pattern.sub(placeholder, result)
+    return result, hits
+
+
+def _redact_obj(value: Any, where: str = "") -> Tuple[Any, List[Dict[str, str]]]:
+    """递归脱敏。
+
+    必须在**解码后的字符串**上做，不能对 JSON 文本做：源文件里路径的反斜杠会被
+    转义成两个，用只写一个反斜杠的规则去搜 JSON 原文是搜不到的。
+    """
+    if isinstance(value, str):
+        clean, hits = redact_text(value)
+        for item in hits:
+            item["field"] = where or "<root>"
+        return clean, hits
+    if isinstance(value, dict):
+        out: Dict[str, Any] = {}
+        hits: List[Dict[str, str]] = []
+        for key, item in value.items():
+            clean, found = _redact_obj(item, f"{where}.{key}" if where else str(key))
+            out[key] = clean
+            hits.extend(found)
+        return out, hits
+    if isinstance(value, list):
+        items: List[Any] = []
+        hits = []
+        for index, item in enumerate(value):
+            clean, found = _redact_obj(item, f"{where}[{index}]")
+            items.append(clean)
+            hits.extend(found)
+        return items, hits
+    return value, []
+
+
+def _redact_state(state: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, str]]]:
+    clean, hits = _redact_obj(state)
+    return clean, hits
+
+
+def _iter_strings(value: Any, where: str = ""):
+    if isinstance(value, str):
+        yield where, value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from _iter_strings(item, f"{where}.{key}" if where else str(key))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _iter_strings(item, f"{where}[{index}]")
+
+
+def find_fingerprints(path: Path) -> List[Dict[str, Any]]:
+    """只读检查一个源文件里有没有环境指纹（供 `ticket audit` 用）。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, OSError, ValueError):
+        return []
+    found: List[Dict[str, Any]] = []
+    for field, text in _iter_strings(data):
+        for pattern, placeholder in REDACTIONS:
+            for match in pattern.finditer(text):
+                found.append(
+                    {
+                        "field": field or "<root>",
+                        "placeholder": placeholder,
+                        "hit": match.group(0),
+                    }
+                )
+    return found
+
+
 # --------------------------------------------------------------------- 读写
 def read_source(root: Path, ticket_id: str) -> Optional[Dict[str, Any]]:
     path = source_path(root, ticket_id)
@@ -66,10 +159,13 @@ def read_source(root: Path, ticket_id: str) -> Optional[Dict[str, Any]]:
 
 
 def write_source(root: Path, ticket_id: str, state: Dict[str, Any]) -> Path:
-    """确定性写回：键排序 + 固定缩进，保证同一份状态产生同一串字节。"""
+    """确定性写回：键排序 + 固定缩进，保证同一份状态产生同一串字节。
+
+    写之前先脱敏：源文件进版本库、会被推到公开仓库，不该带本机路径与内网地址。
+    """
     if not isinstance(state, dict):
         raise ValueError("state 必须是对象")
-    payload = dict(state)
+    payload, _ = _redact_state(dict(state))
     payload["ticket"] = str(payload.get("ticket") or ticket_id)
     path = source_path(root, ticket_id)
     context.ensure_dir(path.parent)
@@ -102,10 +198,49 @@ def load(root: Path, ticket_id: str) -> Dict[str, Any]:
 
 
 def save(root: Path, ticket_id: str, state: Dict[str, Any]) -> Dict[str, Any]:
-    """先写源，再重建投影。任何调用方都不该绕过这里直接写投影。"""
-    source = write_source(root, ticket_id, state)
-    projection = project(root, ticket_id, state)
-    return {"ok": True, "source": str(source), "projection": str(projection)}
+    """先写源，再重建投影。任何调用方都不该绕过这里直接写投影。
+
+    脱敏在写源之前做一次，投影用的是同一份脱敏后的状态——否则源与投影会不一致，
+    `verify-source` 立刻报 diff。
+    """
+    clean, hits = _redact_state(dict(state))
+    source = write_source(root, ticket_id, clean)
+    projection = project(root, ticket_id, clean)
+    result: Dict[str, Any] = {
+        "ok": True,
+        "source": str(source),
+        "projection": str(projection),
+    }
+    if hits:
+        result["redacted"] = hits
+    return result
+
+
+def audit(root: Path, ticket_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    """检查源文件里的环境指纹（历史工单可能已经写进去了）。只读。"""
+    ids = [ticket_id] if ticket_id else list_ticket_ids(root)
+    findings: List[Dict[str, Any]] = []
+    for tid in ids:
+        path = source_path(root, tid)
+        for item in find_fingerprints(path):
+            findings.append({"ticket": tid, "path": str(path), **item})
+    return findings
+
+
+def redact_sources(root: Path, ticket_id: Optional[str] = None) -> Dict[str, Any]:
+    """把已有源文件里的环境指纹换成占位符（audit 报出问题后的修复动作）。"""
+    ids = [ticket_id] if ticket_id else list_ticket_ids(root)
+    cleaned: List[Dict[str, Any]] = []
+    for tid in ids:
+        state = read_source(root, tid)
+        if not isinstance(state, dict):
+            continue
+        clean, hits = _redact_state(state)
+        if not hits:
+            continue
+        saved = save(root, tid, clean)
+        cleaned.append({"ticket": tid, "hits": hits, "source": saved["source"]})
+    return {"ok": True, "cleaned": cleaned}
 
 
 def migrate(root: Path, ticket_id: str, overwrite: bool = False) -> Dict[str, Any]:

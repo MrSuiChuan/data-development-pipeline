@@ -57,10 +57,31 @@ def tracked_text_files() -> list[Path]:
     return [REPO / line for line in out.splitlines() if line.strip()]
 
 
-def main() -> int:
+def _unescaped(line: str) -> str:
+    """把成对的反斜杠还原成单个。
+
+    JSON、Python 字符串字面量里 ``C:\\Users\\x`` 会被写成两个反斜杠，
+    按单个反斜杠写的规则直接扫是扫不到的 —— 实测工单源文件（JSON）里的本机路径
+    就是这么漏过去的。
+    """
+    out = line
+    while "\\\\" in out:
+        out = out.replace("\\\\", "\\")
+    return out
+
+
+def scan_files(paths: list[Path]) -> list[tuple[str, int, str, str]]:
+    """扫描给定文件，返回 ``(相对路径, 行号, 类别, 命中串)``。
+
+    ``main`` 用它扫 git 跟踪的全集；测试用它扫单个探针文件 —— 这样"扫描器能不能
+    在 tickets/ 这种 JSON 里认出指纹"是可测的，而不是只能靠发布后回看。
+    """
     findings: list[tuple[str, int, str, str]] = []
-    for path in tracked_text_files():
-        rel = path.relative_to(REPO).as_posix()
+    for path in paths:
+        try:
+            rel = path.relative_to(REPO).as_posix()
+        except ValueError:
+            rel = path.as_posix()
         if rel in ALLOWLIST or rel.startswith(ALLOWLIST_PREFIXES):
             continue
         try:
@@ -68,10 +89,16 @@ def main() -> int:
         except (UnicodeDecodeError, OSError):
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
-            for label, pattern in (("内网地址", PRIVATE_IP), ("本机路径", LOCAL_PATH)):
-                m = pattern.search(line)
-                if m:
-                    findings.append((rel, lineno, label, m.group(0)))
+            for candidate in {line, _unescaped(line)}:
+                for label, pattern in (("内网地址", PRIVATE_IP), ("本机路径", LOCAL_PATH)):
+                    m = pattern.search(candidate)
+                    if m:
+                        findings.append((rel, lineno, label, m.group(0)))
+    return findings
+
+
+def main() -> int:
+    findings = scan_files(tracked_text_files())
 
     if not findings:
         print("OK 发布面干净：没有内网地址，也没有带用户名的本机绝对路径")
