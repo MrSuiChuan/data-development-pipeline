@@ -39,3 +39,7 @@ warehouse/
 # 需要长期留证的审查结论由 AWR 的 state.db 与台账自身承载。
 .awr-backup-*/
 .awr/content-reviews/
+
+# AWR 台账与本地证据：属本机工具状态，发布脚本也会剥离，不进版本库
+/.awr/
+/evidence/
