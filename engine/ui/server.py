@@ -19,8 +19,21 @@ from engine.ui import progress, render
 PROJECT: Optional[Path] = None
 
 
-def _snapshot() -> Dict[str, Any]:
-    root = PROJECT or context.require_project_root()
+class ProjectServer(ThreadingHTTPServer):
+    """把项目根绑在服务实例上。
+
+    不能用模块级全局存项目根：同一进程里起第二个服务（测试、或同时看两个项目）会把
+    第一个服务的根覆盖掉，请求会静默落到错误的项目上。
+    """
+
+    def __init__(self, address: Tuple[str, int], root: Optional[Path] = None) -> None:
+        self.project_root = Path(root).resolve() if root is not None else None
+        super().__init__(address, Handler)
+
+
+def _snapshot(server: Any = None) -> Dict[str, Any]:
+    bound = getattr(server, "project_root", None)
+    root = bound or PROJECT or context.require_project_root()
     return progress.collect_snapshot(root)
 
 
@@ -47,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = (query.get("origin") or [""])[0]
 
         try:
-            snapshot = _snapshot()
+            snapshot = _snapshot(self.server)
         except Exception as exc:  # noqa: BLE001 - 服务不能因为一个坏工单整个挂掉
             self._send(500, f"<h1>快照失败</h1><pre>{exc}</pre>")
             return
@@ -82,11 +95,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(root: Optional[Path] = None, host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
-    """起服务但不阻塞，返回 server，便于测试与后台运行。"""
-    global PROJECT
-    PROJECT = Path(root) if root is not None else None
-    httpd = ThreadingHTTPServer((host, port), Handler)
-    return httpd
+    """起服务但不阻塞，返回 server，便于测试与后台运行。
+
+    项目根绑在返回的 server 上（`server.project_root`），不用模块级全局。
+    """
+    return ProjectServer((host, port), root)
 
 
 def main(argv: Optional[list] = None) -> int:

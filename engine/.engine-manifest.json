@@ -27,6 +27,6 @@
     "ui/__main__.py": "f015be25af52777cd60ec6488de785f01dc8f67c6a87b7a907e8a1b2e5728755",
     "ui/progress.py": "5212855e88019082bf3f1828aff82825710660fe740eb39571ea6d196eb6c48f",
     "ui/render.py": "ec8221f695d4998a04b213f3acd3959217c266d091b0c9375683442c447066a8",
-    "ui/server.py": "c897b23dc4fe604d02fe1f97ece17ef9d28c1fb8c7892bd56e0fcd63d94fa441"
+    "ui/server.py": "0d23b8a70bf95239ee7f6dfde44b1074e8be0ab3e83fac441a47dc09bf4a25a0"
   }
 }
