@@ -14,6 +14,8 @@
 - **知识新鲜度门** `sds.traceability.fresh`：SDS 声明的 `knowledge_collected_at`（知识文档顶部的 `generated_at`）超过 `knowledge_fresh_warn_days`（默认 90）记 WARN、超过 `knowledge_fresh_fail_days`（默认 180）记 FAIL；未声明时报 WARN `sds.traceability.fresh.unknown`。阈值在 `config.json` 的 `limits` 里改。这条只做减法（时间换算），不连知识库服务，离线也能判。
 - **分区不再硬编码**：`knowledge_ingest` 从 DDL 的 `PARTITIONED BY` 取分区字段、从 `-- schedule:` 的 crontab 推 `daily`/`hourly`、从架构文档或交付总结里的「保留 N 天」取保存期；推不出来的字段直接不写，不再默认填 `ds / daily / 30`。原来的默认值在只有 `ALTER TABLE` 的 L1 工单上会凭空造出一个不存在的分区。
 - **口径不再写占位**：`calibers` 里那条「本次任务未声明字段映射。」已移除（知识库侧已把它列入占位词表，继续发会被 `auto_ingest_placeholder` 打回）。当既无字段映射又无知识源时改为拒绝写库，返回 `knowledge_calibers_missing`——宁可这一条不写，也不让占位文字进知识库。
+- **回写失败可重试**：`finish` 的知识回写失败时落 `.data-dev/tickets/<id>/knowledge_update_retry.json`（次数、gate、原因、原请求路径、引擎、超时、最近 5 次历史）。`kb retry --ticket <id>` 复用**失败时那份** `knowledge_update_request.json` 重放——不重新生成，否则代码或数据一变就不是"重试"而是"另提交一次"。`kb retry-state --ticket <id>` 只读查看。配置类失败（`knowledge_kb_missing`、`knowledge_calibers_missing`、`auto_ingest_placeholder` 等）标记 `retryable: false`，重试直接拒，免得反复撞同一堵墙。
+
 
 
 ## 归档：0.1.0 之前的版本记录

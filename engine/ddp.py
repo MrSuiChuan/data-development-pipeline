@@ -1056,8 +1056,19 @@ def verb_kb(flags: Dict[str, str]) -> None:
         emit(kb.search(flags.get("query", "")))
     elif sub == "read":
         emit({"uri": flags.get("uri", ""), "content": kb.read(flags.get("uri", ""))})
+    elif sub == "retry":
+        tid = ticket(flags)
+        result = knowledge_ingest.retry(ROOT, tid)
+        emit(result)
+        if not result.get("ok"):
+            sys.exit(1)
+    elif sub == "retry-state":
+        tid = ticket(flags)
+        req = context.ticket_dir(ROOT, tid)
+        state = knowledge_ingest.load_retry_state(req)
+        emit(state or {"ok": True, "pending": False, "reason": "无失败记录"})
     else:
-        print("kb 子命令: search|read")
+        print("kb 子命令: search|read|retry|retry-state")
 
 
 def verb_diff(flags: Dict[str, str]) -> None:
@@ -1873,6 +1884,7 @@ verbs:
   platform doctor                            # 配置体检：kind/必填键/profiles/明文口令
   platform run-sql|check-grammar|create-task|read-task|update-task|submit|publish|backfill ...
   kb search --query ... | read --uri viking://resources/...
+  kb retry --ticket T-0001            重放上一次失败的知识回写（复用原请求）
   baseline capture|show [--ticket <id>]       # live：从平台读回已发布任务代码作线上基准
   diff [--ticket <id>]                        # 比对线上基准（无则 mock baseline）-> code_diff.html
   review-report [--ticket <id>]

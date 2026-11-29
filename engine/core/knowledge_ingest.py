@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 import subprocess
 import sys
 from pathlib import Path
@@ -85,6 +86,113 @@ def safe_ident(value: Any) -> Optional[str]:
     if not text or text in {".", ".."} or not _SAFE_IDENT.match(text):
         return None
     return text
+
+
+RETRY_FILE = "knowledge_update_retry.json"
+# 这些门失败是“数据/配置不对”，重试没有意义，改完再跑一次才算数。
+PERMANENT_RETRY_GATES = (
+    "knowledge_config_invalid",
+    "knowledge_unsafe_ident",
+    "knowledge_ticket_missing",
+    "knowledge_not_finished",
+    "knowledge_sds_invalid",
+    "knowledge_kb_missing",
+    "knowledge_calibers_missing",
+    "auto_ingest_request",
+    "auto_ingest_sections",
+    "auto_ingest_placeholder",
+    "auto_ingest_audit",
+)
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def retry_state_path(req: Path) -> Path:
+    return req / RETRY_FILE
+
+
+def load_retry_state(req: Path) -> Dict[str, Any]:
+    data = context.load_json(retry_state_path(req), {}) or {}
+    return data if isinstance(data, dict) else {}
+
+
+def _drop_retry_state(req: Path) -> None:
+    path = retry_state_path(req)
+    if path.is_file():
+        path.unlink()
+
+
+def record_retry_failure(req: Path, result: Dict[str, Any], attempts_hint: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """把一次失败落成可重放的记录：请求路径、引擎、超时、历史。"""
+    previous = attempts_hint if isinstance(attempts_hint, dict) else load_retry_state(req)
+    gate = str(result.get("gate") or "knowledge_ingest_failed")
+    retryable = gate not in PERMANENT_RETRY_GATES
+    history = [item for item in (previous.get("history") or []) if isinstance(item, dict)]
+    history.append({"at": _now_iso(), "gate": gate, "reason": str(result.get("reason") or "")[:300]})
+    state = {
+        "ticket": result.get("ticket") or previous.get("ticket") or "",
+        "attempts": int(previous.get("attempts") or 0) + 1,
+        "updated_at": _now_iso(),
+        "retryable": retryable,
+        "gate": gate,
+        "reason": str(result.get("reason") or ""),
+        "request": str(result.get("request") or previous.get("request") or ""),
+        "kbp_root": str(result.get("kbp_root") or previous.get("kbp_root") or ""),
+        "kbp_engine": str(result.get("kbp_engine") or previous.get("kbp_engine") or ""),
+        "timeout_s": int(result.get("timeout_s") or previous.get("timeout_s") or 0),
+        "history": history[-5:],
+    }
+    context.write_json(retry_state_path(req), state)
+    return state
+
+
+def _run_ingest(engine_path: str, kbp_root: str, request_path: Path, timeout: int) -> Dict[str, Any]:
+    """起一次知识库 ingest，返回 payload 或失败信封（不含重试记账）。"""
+    try:
+        proc = subprocess.run(
+            [sys.executable, engine_path, "ingest", "--root", kbp_root, "--request", str(request_path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {
+            "ok": False,
+            "gate": "knowledge_ingest_exec",
+            "reason": f"{type(exc).__name__}: {exc}",
+            "request": str(request_path),
+            "kbp_engine": engine_path,
+            "timeout_s": timeout,
+        }
+    payload: Dict[str, Any] = {}
+    try:
+        parsed = json.loads(proc.stdout.strip()) if proc.stdout.strip() else {}
+        if isinstance(parsed, dict):
+            payload = parsed
+    except json.JSONDecodeError:
+        payload = {}
+    if proc.returncode != 0 or not payload.get("ok"):
+        return {
+            "ok": False,
+            "gate": payload.get("gate") or "knowledge_ingest_failed",
+            "reason": payload.get("reason") or "知识库 ingest 返回失败",
+            "returncode": proc.returncode,
+            "stdout_tail": proc.stdout[-2000:],
+            "stderr_tail": proc.stderr[-2000:],
+            "request": str(request_path),
+            "kbp_engine": engine_path,
+            "timeout_s": timeout,
+        }
+    payload["request"] = str(request_path)
+    receipt_keys = ("version", "uri", "uris", "objects", "published_version", "ov_sync")
+    if not any(key in payload for key in receipt_keys):
+        payload["receipt_missing"] = True
+        payload.setdefault("gate", "knowledge_ingest_no_receipt")
+    return payload
 
 
 def _mapping_items(sds: Dict[str, Any]) -> Dict[str, Any]:
@@ -377,66 +485,79 @@ def submit(root: Path, ticket: str) -> Dict[str, Any]:
         if candidate.is_file():
             engine_path = str(candidate)
     if not kbp_root or not engine_path or not Path(engine_path).is_file():
-        return _write_result(
-            req,
-            {
-                "ok": False,
-                "gate": "knowledge_kb_missing",
-                "reason": "未找到知识库项目或 kbp 引擎；请在 knowledge.auto_update 配置 kbp_root/kbp_engine",
-                "request": str(request_path),
-                "kbp_root": kbp_root,
-                "timeout_s": auto["timeout_s"],
-            },
-        )
+        missing = {
+            "ok": False,
+            "gate": "knowledge_kb_missing",
+            "reason": "未找到知识库项目或 kbp 引擎；请在 knowledge.auto_update 配置 kbp_root/kbp_engine",
+            "request": str(request_path),
+            "kbp_root": kbp_root,
+            "timeout_s": auto["timeout_s"],
+            "ticket": ticket,
+        }
+        record_retry_failure(req, missing)
+        return _write_result(req, missing)
     timeout = auto["timeout_s"]
-    try:
-        proc = subprocess.run(
-            [sys.executable, engine_path, "ingest", "--root", kbp_root, "--request", str(request_path)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return _write_result(
-            req,
-            {
-                "ok": False,
-                "gate": "knowledge_ingest_exec",
-                "reason": f"{type(exc).__name__}: {exc}",
-                "request": str(request_path),
-                "kbp_engine": engine_path,
-                "timeout_s": timeout,
-            },
-        )
-    payload: Dict[str, Any] = {}
-    try:
-        parsed = json.loads(proc.stdout.strip()) if proc.stdout.strip() else {}
-        if isinstance(parsed, dict):
-            payload = parsed
-    except json.JSONDecodeError:
-        payload = {}
-    if proc.returncode != 0 or not payload.get("ok"):
-        return _write_result(
-            req,
-            {
-                "ok": False,
-                "gate": payload.get("gate") or "knowledge_ingest_failed",
-                "reason": payload.get("reason") or "知识库 ingest 返回失败",
-                "returncode": proc.returncode,
-                "stdout_tail": proc.stdout[-2000:],
-                "stderr_tail": proc.stderr[-2000:],
-                "request": str(request_path),
-                "kbp_engine": engine_path,
-                "timeout_s": timeout,
-            },
-        )
-    payload["request"] = str(request_path)
-    # ok=true 但没有任何回执（版本号/URI/对象数）时不能当成"已入库"，
-    # 打个标记让调用方与报告都能看出这次是"说成功但拿不出凭证"。
-    receipt_keys = ("version", "uri", "uris", "objects", "published_version", "ov_sync")
-    if not any(key in payload for key in receipt_keys):
-        payload["receipt_missing"] = True
-        payload.setdefault("gate", "knowledge_ingest_no_receipt")
+    payload = _run_ingest(engine_path, kbp_root, request_path, timeout)
+    if not payload.get("ok"):
+        payload.setdefault("ticket", ticket)
+        payload.setdefault("kbp_root", kbp_root)
+        record_retry_failure(req, payload)
+        return _write_result(req, payload)
+    _drop_retry_state(req)
+    return _write_result(req, payload)
+
+
+def retry(root: Path, ticket: str) -> Dict[str, Any]:
+    """重放上一次失败的知识回写。
+
+    刻意**不重新生成请求**：失败时落盘的 ``knowledge_update_request.json`` 才是当时的输入，
+    重新 build 可能因为代码或数据变了而产生另一份内容，那就不是"重试"而是"另提交一次"。
+    """
+    req = context.ticket_dir(root, ticket)
+    state = load_retry_state(req)
+    if not state:
+        return {
+            "ok": False,
+            "gate": "knowledge_retry_missing",
+            "reason": "这张工单没有失败记录，无需重试",
+        }
+    if not state.get("retryable"):
+        return {
+            "ok": False,
+            "gate": "knowledge_retry_not_retryable",
+            "reason": f"上次失败是 {state.get('gate')}，属于改数据/改配置才能解决，重试没有意义",
+            "last_gate": state.get("gate"),
+            "attempts": state.get("attempts"),
+        }
+    request_path = Path(str(state.get("request") or ""))
+    kbp_root = str(state.get("kbp_root") or "")
+    engine_path = str(state.get("kbp_engine") or "")
+    timeout = int(state.get("timeout_s") or DEFAULT_TIMEOUT_S)
+    if not request_path.is_file():
+        return {
+            "ok": False,
+            "gate": "knowledge_retry_request_missing",
+            "reason": f"失败时记录的请求文件已不存在：{request_path}",
+        }
+    if not kbp_root or not engine_path or not Path(engine_path).is_file():
+        failed = {
+            "ok": False,
+            "gate": "knowledge_kb_missing",
+            "reason": "重试时找不到知识库项目或 kbp 引擎",
+            "request": str(request_path),
+            "kbp_root": kbp_root,
+            "timeout_s": timeout,
+            "ticket": ticket,
+        }
+        record_retry_failure(req, failed, attempts_hint=state)
+        return _write_result(req, failed)
+    payload = _run_ingest(engine_path, kbp_root, request_path, timeout)
+    if not payload.get("ok"):
+        payload.setdefault("ticket", ticket)
+        payload.setdefault("kbp_root", kbp_root)
+        payload["retry_of_attempt"] = state.get("attempts")
+        record_retry_failure(req, payload, attempts_hint=state)
+        return _write_result(req, payload)
+    _drop_retry_state(req)
+    payload["retried_from_attempt"] = state.get("attempts")
     return _write_result(req, payload)
