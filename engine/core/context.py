@@ -238,6 +238,8 @@ def default_config() -> Dict[str, Any]:
             "dim_match_rate": 0.95,
             "key_null_rate": 0.0,
             "kb_round_max": 2,
+            "knowledge_fresh_warn_days": 90,
+            "knowledge_fresh_fail_days": 180,
             "test_count_min": {"L1": 1, "L2": 15, "L3": 25},
             "sql_grammar_retry_max": 3,
             "dataprocess_retry_max": 3,

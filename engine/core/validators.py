@@ -562,6 +562,76 @@ def _rule7_knowledge_gaps(sds: Dict[str, Any], issues: List[Issue], prefix: str 
         )
 
 
+def _rule9_knowledge_fresh(
+    sds: Dict[str, Any],
+    limits: Dict[str, Any],
+    issues: List[Issue],
+    now: Optional[datetime] = None,
+) -> None:
+    """知识源的新鲜度门。
+
+    SDS 必须在读知识库时把文档顶部的 ``generated_at`` 抄进 ``knowledge_collected_at``；
+    这里只做算术，不去连知识库——门要能在离线、无服务的情况下判定。
+    """
+    uri = str(sds.get("knowledge_source_uri", "")).strip()
+    if not uri:
+        return
+    raw = str(sds.get("knowledge_collected_at", "") or "").strip()
+    if not raw:
+        issues.append(
+            Issue(
+                "sds.traceability.fresh.unknown",
+                1,
+                "WARN",
+                "未声明 knowledge_collected_at（知识文档的 generated_at），无法判断知识是否过期",
+                rule=9,
+            )
+        )
+        return
+    try:
+        collected = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        issues.append(
+            Issue(
+                "sds.traceability.fresh.unknown",
+                1,
+                "WARN",
+                f"knowledge_collected_at 不是可解析的 ISO 时间: {raw!r}",
+                rule=9,
+            )
+        )
+        return
+    if collected.tzinfo is None:
+        collected = collected.replace(tzinfo=timezone.utc)
+    moment = now or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    age_days = max((moment - collected).total_seconds() / 86400.0, 0.0)
+    warn_days = float(limits.get("knowledge_fresh_warn_days", 90))
+    fail_days = float(limits.get("knowledge_fresh_fail_days", 180))
+    shown = round(age_days, 1)
+    if age_days > fail_days:
+        issues.append(
+            Issue(
+                "sds.traceability.fresh",
+                1,
+                "FAIL",
+                f"知识源已过期 {shown} 天（> {fail_days:g} 天），先刷新知识库再设计",
+                rule=9,
+            )
+        )
+    elif age_days > warn_days:
+        issues.append(
+            Issue(
+                "sds.traceability.fresh",
+                1,
+                "WARN",
+                f"知识源已 {shown} 天未更新（> {warn_days:g} 天），建议先刷新",
+                rule=9,
+            )
+        )
+
+
 def _rule8_backfill(sds: Dict[str, Any], issues: List[Issue]) -> None:
     mode = sds.get("mode")
     declared = str(sds.get("declared_source", "")).strip()
@@ -610,6 +680,7 @@ def validate_sds_design(
     _rule6_evidence_compare(req_dir, sds, issues)
     _rule7_knowledge_gaps(sds, issues, prefix)
     _rule8_backfill(sds, issues)
+    _rule9_knowledge_fresh(sds, limits, issues)
     if require_confirmed and sds.get("confirmed") is not True:
         issues.append(Issue("sds.confirm.pending", 1, "FAIL", "confirmed != true：确认门未通过", rule=1))
     return issues

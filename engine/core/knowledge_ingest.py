@@ -146,6 +146,43 @@ def _schedule(text: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+_PARTITION_RE = re.compile(r"partitioned\s+by\s*\(([^)]*)\)", re.IGNORECASE)
+_RETENTION_RE = re.compile(r"保留\s*(\d+)\s*天")
+
+
+def _partition_column(ddl: str) -> str:
+    """从 DDL 的 PARTITIONED BY 子句取第一列分区字段。"""
+    match = _PARTITION_RE.search(ddl or "")
+    if not match:
+        return ""
+    first = match.group(1).split(",")[0].strip()
+    name = first.split()[0].strip() if first else ""
+    return name if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name or "") else ""
+
+
+def _partition_type(cron: str) -> str:
+    """按 crontab 的分钟/小时位判断调度粒度。"""
+    parts = (cron or "").split()
+    if len(parts) < 5:
+        return ""
+    minute, hour = parts[0].strip(), parts[1].strip()
+    if minute == "0" and hour == "*":
+        return "hourly"
+    if hour.isdigit():
+        return "daily"
+    return ""
+
+
+def _retention_days(*texts: str) -> Optional[int]:
+    for text in texts:
+        match = _RETENTION_RE.search(text or "")
+        if match:
+            value = int(match.group(1))
+            if value > 0:
+                return value
+    return None
+
+
 def build_request(root: Path, ticket: str) -> Dict[str, Any]:
     req = context.ticket_dir(root, ticket)
     state = context.load_json(req / "_state.json", {}) or {}
@@ -231,6 +268,29 @@ def build_request(root: Path, ticket: str) -> Dict[str, Any]:
         )
         if (req / name).is_file()
     ]
+    if not calibers:
+        return {
+            "ok": False,
+            "gate": "knowledge_calibers_missing",
+            "reason": "SDS 无字段映射，生成不出可用的口径条目；拒绝把占位文字写进知识库",
+        }
+
+    partition_column = _partition_column(ddl_text)
+    cron = _schedule(task_text)
+    partition: Dict[str, Any] = {}
+    if partition_column:
+        partition["partition_column"] = partition_column
+        kind = _partition_type(cron)
+        if kind:
+            partition["type"] = kind
+        days = _retention_days(
+            context.read_text(req / "architecture_doc.md"),
+            context.read_text(req / "delivery_summary.md"),
+            description,
+        )
+        if days:
+            partition["retention_days"] = days
+
     request = {
         "source_plugin": "data-development-plugin",
         "task_id": ticket,
@@ -245,7 +305,7 @@ def build_request(root: Path, ticket: str) -> Dict[str, Any]:
         },
         "business_context": business_context,
         "columns": columns,
-        "calibers": calibers or ["本次任务未声明字段映射。"],
+        "calibers": calibers,
         "ddl_sql": ddl_text or "-- 本次自动收录未提供 DDL",
         "faq": [
             {"q": "这张表解决什么问题？", "a": business_context[:300]},
@@ -254,7 +314,7 @@ def build_request(root: Path, ticket: str) -> Dict[str, Any]:
         "quality_rules": quality_rules,
         "keywords": [table_id, domain] + source_tables,
         "schedule": {"task_name": table_id, "cron": _schedule(task_text)},
-        "partition": {"partition_column": "ds", "type": "daily", "retention_days": 30},
+        "partition": partition,
         "source_artifacts": artifacts,
         # 这两个是**功能性字段**，不是展示用元数据：知识库插件拿 artifact_root 定位任务产物、
         # 拿 consumer_root 决定消费索引同步到哪个项目。必须保持绝对路径（实测改成相对路径会

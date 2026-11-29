@@ -9,6 +9,13 @@
 - `[1.5.1]` 及之前的小节**作为重构前的记录原样保留**在下方「归档」一节，不再参与版本号一致性校验。
 - 三处同步：`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`（`+codex.` cachebuster 后缀保留）、`engine/__init__.py` 的 `__version__`。
 
+### Added（与知识库插件的三处对齐）
+
+- **知识新鲜度门** `sds.traceability.fresh`：SDS 声明的 `knowledge_collected_at`（知识文档顶部的 `generated_at`）超过 `knowledge_fresh_warn_days`（默认 90）记 WARN、超过 `knowledge_fresh_fail_days`（默认 180）记 FAIL；未声明时报 WARN `sds.traceability.fresh.unknown`。阈值在 `config.json` 的 `limits` 里改。这条只做减法（时间换算），不连知识库服务，离线也能判。
+- **分区不再硬编码**：`knowledge_ingest` 从 DDL 的 `PARTITIONED BY` 取分区字段、从 `-- schedule:` 的 crontab 推 `daily`/`hourly`、从架构文档或交付总结里的「保留 N 天」取保存期；推不出来的字段直接不写，不再默认填 `ds / daily / 30`。原来的默认值在只有 `ALTER TABLE` 的 L1 工单上会凭空造出一个不存在的分区。
+- **口径不再写占位**：`calibers` 里那条「本次任务未声明字段映射。」已移除（知识库侧已把它列入占位词表，继续发会被 `auto_ingest_placeholder` 打回）。当既无字段映射又无知识源时改为拒绝写库，返回 `knowledge_calibers_missing`——宁可这一条不写，也不让占位文字进知识库。
+
+
 ## 归档：0.1.0 之前的版本记录
 
 以下小节的版本号与 git 历史已经不再存在（历史从 `0.1.0` 的初始提交重新开始），保留它们只为记录插件在重构前做过什么。当前版本线只看最上面的 `[0.1.0]`。
