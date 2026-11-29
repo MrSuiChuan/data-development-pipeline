@@ -1,0 +1,16 @@
+{
+  "work_item_key": "AWR-002",
+  "external_key": "awr002-next-action",
+  "evidence_type": "test_run",
+  "level": "locally_verified",
+  "summary": "_state.json 增加 next_action 字段：pytest -k \"next_action or ensure_next_action\" → EXIT=0（本机手工执行；AWR check spawner 在 Windows 产 0 字节日志，故未由 AWR 亲自跑）",
+  "locator": "awr-evidence/awr002-next-action.txt",
+  "sha256": "a43cebf9d7f9e0b7a3da90a456622a869b89c114975d01412d0b2d35490a6da8",
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "command": "~\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_awr_borrow.py -q -k \"next_action or ensure_next_action\"",
+  "scope": [
+    "tests/test_awr_borrow.py",
+    "engine/core"
+  ],
+  "verified_at": 1795920876707
+}

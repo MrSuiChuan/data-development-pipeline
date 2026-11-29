@@ -1,0 +1,63 @@
+$ cd ~/AppData/Local/Temp\ddp-baseline (git HEAD 3be02bb, 三项改动尚未应用)
+$ ~\AppData\Local\Programs\Python\Python312\python.exe -m pytest tests/test_awr_borrow.py -q -k "contract_section_only or fallback_warns or regression_notes_vs_contract"
+
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+_________________________ test_contract_section_only __________________________
+
+    def test_contract_section_only():
+        """改口径区段之外的正文，指纹不变。"""
+        fp = _need(spec_mod, "spec_fingerprint")
+        改前 = fp(SDS, BODY_WITH_CONTRACT)
+        改后 = fp(SDS, BODY_WITH_CONTRACT.replace("这段随便改。", "这段被改掉了。"))
+>       assert 改前 == 改后, "改备注不改口径，指纹应当不变"
+E       AssertionError: 改备注不改口径，指纹应当不变
+E       assert '6b0d1cddc194...70347c366db69' == '47b0572b14b7...006792760d7ed'
+E         
+E         - 47b0572b14b7cff5dd2d88ad82e0d4b52705bbc8860c8e539ff006792760d7ed
+E         + 6b0d1cddc194a3d8452c66ceaff9aa9806e967d65beaa648adc70347c366db69
+
+tests\test_awr_borrow.py:61: AssertionError
+_____________________________ test_fallback_warns _____________________________
+
+    def test_fallback_warns():
+        """未声明口径区段时退化为全文哈希，并给出 WARN 文本。"""
+>       warn = _need(spec_mod, "spec_fingerprint_warnings")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_awr_borrow.py:74: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mod = <module 'engine.core.spec' from '~\\AppData\\Local\\Temp\\ddp-baseline\\engine\\core\\spec.py'>
+name = 'spec_fingerprint_warnings'
+
+    def _need(mod, name):
+        fn = getattr(mod, name, None)
+>       assert fn is not None, "%s 缺少 %s" % (mod.__name__, name)
+E       AssertionError: engine.core.spec 缺少 spec_fingerprint_warnings
+E       assert None is not None
+
+tests\test_awr_borrow.py:22: AssertionError
+______________________ test_regression_notes_vs_contract ______________________
+
+    def test_regression_notes_vs_contract():
+        """两条路径同时成立：备注不变指纹，口径变指纹。"""
+        fp = _need(spec_mod, "spec_fingerprint")
+        base = fp(SDS, BODY_WITH_CONTRACT)
+        note_only = fp(SDS, BODY_WITH_CONTRACT.replace("走离线表。", "走实时表。"))
+        contract = fp(SDS, BODY_WITH_CONTRACT.replace("Asia/Shanghai", "UTC"))
+>       assert base == note_only, "改实现说明不算改口径"
+E       AssertionError: 改实现说明不算改口径
+E       assert '6b0d1cddc194...70347c366db69' == '4df173f7a3f6...65b5fad12644f'
+E         
+E         - 4df173f7a3f6f0e83ad5ea4e0420cd518141b57c53f5498a12465b5fad12644f
+E         + 6b0d1cddc194a3d8452c66ceaff9aa9806e967d65beaa648adc70347c366db69
+
+tests\test_awr_borrow.py:94: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_awr_borrow.py::test_contract_section_only - AssertionError:...
+FAILED tests/test_awr_borrow.py::test_fallback_warns - AssertionError: engine...
+FAILED tests/test_awr_borrow.py::test_regression_notes_vs_contract - Assertio...
+3 failed, 17 deselected in 0.27s
+
+EXIT=1

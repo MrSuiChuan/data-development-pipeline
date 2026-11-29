@@ -1,0 +1,109 @@
+$ cd ~/AppData/Local/Temp\ddp-baseline (git HEAD 3be02bb, 三项改动尚未应用)
+$ ~\AppData\Local\Programs\Python\Python312\python.exe -m pytest tests/test_awr_borrow.py -q -k "env_failure or regression_engine_down or epoch or gate_counts"
+
+FFFFF                                                                    [100%]
+================================== FAILURES ===================================
+_____________________ test_env_failure_marked_environment _____________________
+
+    def test_env_failure_marked_environment():
+>       fn = _need(val_mod, "classify_exception")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_awr_borrow.py:161: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mod = <module 'engine.core.validators' from '~\\AppData\\Local\\Temp\\ddp-baseline\\engine\\core\\validators.py'>
+name = 'classify_exception'
+
+    def _need(mod, name):
+        fn = getattr(mod, name, None)
+>       assert fn is not None, "%s 缺少 %s" % (mod.__name__, name)
+E       AssertionError: engine.core.validators 缺少 classify_exception
+E       assert None is not None
+
+tests\test_awr_borrow.py:22: AssertionError
+_____________________ test_env_failure_not_implementation _____________________
+
+    def test_env_failure_not_implementation():
+>       fn = _need(val_mod, "classify_exception")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_awr_borrow.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mod = <module 'engine.core.validators' from '~\\AppData\\Local\\Temp\\ddp-baseline\\engine\\core\\validators.py'>
+name = 'classify_exception'
+
+    def _need(mod, name):
+        fn = getattr(mod, name, None)
+>       assert fn is not None, "%s 缺少 %s" % (mod.__name__, name)
+E       AssertionError: engine.core.validators 缺少 classify_exception
+E       assert None is not None
+
+tests\test_awr_borrow.py:22: AssertionError
+___________________________ test_gate_counts_split ____________________________
+
+    def test_gate_counts_split():
+>       fn = _need(val_mod, "gate_counts")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_awr_borrow.py:173: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mod = <module 'engine.core.validators' from '~\\AppData\\Local\\Temp\\ddp-baseline\\engine\\core\\validators.py'>
+name = 'gate_counts'
+
+    def _need(mod, name):
+        fn = getattr(mod, name, None)
+>       assert fn is not None, "%s 缺少 %s" % (mod.__name__, name)
+E       AssertionError: engine.core.validators 缺少 gate_counts
+E       assert None is not None
+
+tests\test_awr_borrow.py:22: AssertionError
+_________________________ test_gate_counts_not_merged _________________________
+
+    def test_gate_counts_not_merged():
+>       fn = _need(val_mod, "gate_counts")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_awr_borrow.py:183: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mod = <module 'engine.core.validators' from '~\\AppData\\Local\\Temp\\ddp-baseline\\engine\\core\\validators.py'>
+name = 'gate_counts'
+
+    def _need(mod, name):
+        fn = getattr(mod, name, None)
+>       assert fn is not None, "%s 缺少 %s" % (mod.__name__, name)
+E       AssertionError: engine.core.validators 缺少 gate_counts
+E       assert None is not None
+
+tests\test_awr_borrow.py:22: AssertionError
+_________________________ test_regression_engine_down _________________________
+
+    def test_regression_engine_down():
+>       fn = _need(val_mod, "classify_exception")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_awr_borrow.py:191: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+mod = <module 'engine.core.validators' from '~\\AppData\\Local\\Temp\\ddp-baseline\\engine\\core\\validators.py'>
+name = 'classify_exception'
+
+    def _need(mod, name):
+        fn = getattr(mod, name, None)
+>       assert fn is not None, "%s 缺少 %s" % (mod.__name__, name)
+E       AssertionError: engine.core.validators 缺少 classify_exception
+E       assert None is not None
+
+tests\test_awr_borrow.py:22: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_awr_borrow.py::test_env_failure_marked_environment - Assert...
+FAILED tests/test_awr_borrow.py::test_env_failure_not_implementation - Assert...
+FAILED tests/test_awr_borrow.py::test_gate_counts_split - AssertionError: eng...
+FAILED tests/test_awr_borrow.py::test_gate_counts_not_merged - AssertionError...
+FAILED tests/test_awr_borrow.py::test_regression_engine_down - AssertionError...
+5 failed, 15 deselected in 0.14s
+
+EXIT=1

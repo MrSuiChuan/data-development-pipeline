@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "minimum_level": "locally_verified",
+  "required_evidence": [],
+  "acceptance": [
+    {
+      "criterion": "default_state 增加 next_action 字段，默认空串，随状态文件一起落盘。",
+      "evidence": [
+        "awr002-next-action-completion"
+      ]
+    },
+    {
+      "criterion": "每次阶段转场把 next_action 更新为下一阶段的入口动作；P7 完成后置为终态说明。",
+      "evidence": [
+        "awr002-next-action-completion"
+      ]
+    },
+    {
+      "criterion": "回归用例覆盖两条路径：跑完 P1 转场后 next_action 非空且描述 P2 入口；旧状态文件缺该字段时按空串兼容读取，不抛异常。",
+      "evidence": [
+        "awr002-next-action-completion"
+      ]
+    }
+  ]
+}

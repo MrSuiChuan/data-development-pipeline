@@ -1,0 +1,6 @@
+$ -m pytest tests/test_awr_borrow.py -q -k next_action or ensure_next_action
+....                                                                     [100%]
+4 passed, 16 deselected in 0.05s
+
+
+EXIT=0

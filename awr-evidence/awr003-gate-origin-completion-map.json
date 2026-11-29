@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "minimum_level": "locally_verified",
+  "required_evidence": [],
+  "acceptance": [
+    {
+      "criterion": "Issue 增加 origin 字段，取值 evidence、implementation、environment，默认 implementation，既有规则一条不改。",
+      "evidence": [
+        "awr003-gate-origin-completion"
+      ]
+    },
+    {
+      "criterion": "门控执行器捕获到异常（连库失败、引擎不可用、JSON 不可解析）时，产出的 issue 其 origin 取 environment，不与其他 FAIL 混计。",
+      "evidence": [
+        "awr003-gate-origin-completion"
+      ]
+    },
+    {
+      "criterion": "门控 JSON 输出分别给出两个计数：实现类阻断与环境类阻断；只有环境类失败时，给用户的提示是「检查环境不可用」而不是「SQL 不合规」。",
+      "evidence": [
+        "awr003-gate-origin-completion"
+      ]
+    },
+    {
+      "criterion": "回归用例覆盖两条路径：模拟引擎不可用时环境类阻断大于零且实现类阻断为零；SQL 违规时实现类阻断大于零。",
+      "evidence": [
+        "awr003-gate-origin-completion"
+      ]
+    }
+  ]
+}

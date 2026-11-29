@@ -1,0 +1,1 @@
+oracle: _state.json carries next_action; phase entry text is derived, not stored per run.

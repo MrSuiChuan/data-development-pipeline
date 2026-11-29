@@ -1,0 +1,1 @@
+oracle: spec_fingerprint hashes only the contract section; body edits outside it must not change the fingerprint.

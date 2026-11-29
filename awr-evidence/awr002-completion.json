@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "work_item": "AWR-002",
+  "command": "~\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_awr_borrow.py -q -k \"next_action or ensure_next_action\"",
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "scope": [
+    "tests/test_awr_borrow.py",
+    "engine/core"
+  ],
+  "checks": [
+    {
+      "name": "awr-002-pytest",
+      "passed": true,
+      "criteria": [
+        "default_state 增加 next_action 字段，默认空串，随状态文件一起落盘。",
+        "每次阶段转场把 next_action 更新为下一阶段的入口动作；P7 完成后置为终态说明。",
+        "回归用例覆盖两条路径：跑完 P1 转场后 next_action 非空且描述 P2 入口；旧状态文件缺该字段时按空串兼容读取，不抛异常。"
+      ],
+      "details": "_state.json 默认带 next_action；phase 0-7 各给出可执行下一步文本"
+    }
+  ],
+  "verified_at": 1795920876707
+}

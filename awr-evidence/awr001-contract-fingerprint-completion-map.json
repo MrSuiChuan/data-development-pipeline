@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "minimum_level": "locally_verified",
+  "required_evidence": [],
+  "acceptance": [
+    {
+      "criterion": "工单正文支持显式口径区段（二级标题「口径」或文首 contract 块）；指纹只哈希该区段加目标表、字段映射、SQL 验证结论三项，改区段外的正文不影响指纹。",
+      "evidence": [
+        "awr001-contract-fingerprint-completion"
+      ]
+    },
+    {
+      "criterion": "工单未声明口径区段时退化为全文哈希，并在 preflight 输出一条 WARN 说明「未声明口径区段，正文改动会使指纹失效」，不阻断转场。",
+      "evidence": [
+        "awr001-contract-fingerprint-completion"
+      ]
+    },
+    {
+      "criterion": "回归用例覆盖两条路径：改备注段落时指纹不变且 preflight 不报不一致；改口径区段时指纹变且 preflight 报不一致。",
+      "evidence": [
+        "awr001-contract-fingerprint-completion"
+      ]
+    }
+  ]
+}

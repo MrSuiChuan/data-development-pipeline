@@ -1,0 +1,41 @@
+__pycache__/
+*.pyc
+.data-dev/
+.claude-output/
+.pytest_cache/
+*.log
+.DS_Store
+.tmp/
+*.key
+
+# 根目录的临时产物（调试/评审用的重定向输出、一次性探针脚本）。
+# 这类文件曾被堆在仓库根目录并被 git 收进去（REPO-001）。
+/_*
+
+# 写作产物不留在插件仓库里：草稿放 ../drafts/，成品在别处维护。
+/article-*.md
+/title-brief.md
+
+# AWR local runtime state
+.awr/state.db
+.awr/state.db-*
+.awr/artifacts/
+.awr/mutations/
+.awr/cache/
+.awr/clients/
+.awr/executions/
+# AWR 的文件清单快照，由 intake inspect 重新生成
+.awr/intake/inventory.json
+
+# 本机跑真引擎联调时产生的运行时产物（Spark 的 Derby 元数据库等）。
+# 这些不是源码：曾把 metastore_db/ 整目录提交进仓库（OSS-002），这里补上规则防再入。
+metastore_db/
+derby.log
+spark-warehouse/
+warehouse/
+
+# AWR 运行时备份与内容审查回执：前者是 state.db 快照（体积大、每轮接管都会新建），
+# 后者是 intake review 的字节绑定回执，内含本机绝对路径。两者都不进版本库；
+# 需要长期留证的审查结论由 AWR 的 state.db 与台账自身承载。
+.awr-backup-*/
+.awr/content-reviews/

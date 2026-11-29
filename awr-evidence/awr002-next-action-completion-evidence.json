@@ -1,0 +1,16 @@
+{
+  "work_item_key": "AWR-002",
+  "external_key": "awr002-next-action-completion",
+  "evidence_type": "verification_report",
+  "level": "locally_verified",
+  "summary": "AWR-002 completion report: _state.json 默认带 next_action；phase 0-7 各给出可执行下一步文本",
+  "locator": "awr-evidence/awr002-completion.json",
+  "sha256": "4f668d16e1db6bf78d8da0a525c83100f966b598b7299b4adce1266aae55ea1a",
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "command": "~\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_awr_borrow.py -q -k \"next_action or ensure_next_action\"",
+  "scope": [
+    "tests/test_awr_borrow.py",
+    "engine/core"
+  ],
+  "verified_at": 1795920876707
+}

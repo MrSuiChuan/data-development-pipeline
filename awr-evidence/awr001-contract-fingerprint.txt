@@ -1,0 +1,6 @@
+$ -m pytest tests/test_awr_borrow.py -q -k contract_section_only or fallback_warns or regression_notes_vs_contract
+...                                                                      [100%]
+3 passed, 17 deselected in 0.05s
+
+
+EXIT=0

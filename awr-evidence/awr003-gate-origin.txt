@@ -1,0 +1,6 @@
+$ -m pytest tests/test_awr_borrow.py -q -k env_failure or regression_engine_down or epoch or gate_counts
+.....                                                                    [100%]
+5 passed, 15 deselected in 0.06s
+
+
+EXIT=0

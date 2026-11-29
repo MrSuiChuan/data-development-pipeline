@@ -1,0 +1,16 @@
+{
+  "work_item_key": "AWR-001",
+  "external_key": "awr001-contract-fingerprint",
+  "evidence_type": "test_run",
+  "level": "locally_verified",
+  "summary": "契约指纹只覆盖口径区段：pytest -k \"contract_section_only or fallback_warns or regression_notes_vs_contract\" → EXIT=0（本机手工执行；AWR check spawner 在 Windows 产 0 字节日志，故未由 AWR 亲自跑）",
+  "locator": "awr-evidence/awr001-contract-fingerprint.txt",
+  "sha256": "99c15d51e3e180fa6c1d7433578d5ef62230ecc1f059d8995f824690447a194d",
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "command": "~\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_awr_borrow.py -q -k \"contract_section_only or fallback_warns or regression_notes_vs_contract\"",
+  "scope": [
+    "tests/test_awr_borrow.py",
+    "engine/core"
+  ],
+  "verified_at": 1795920875545
+}

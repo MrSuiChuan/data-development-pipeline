@@ -1,0 +1,1 @@
+oracle: gate issues carry origin=implementation|environment|evidence; environment failures never count as implementation failures.

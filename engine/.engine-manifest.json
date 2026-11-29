@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "files": {
+    "__init__.py": "cb21d160552aaa7cbed2abddaf7eea1728738d083d4329206e009df4116da88b",
+    "core/__init__.py": "70a4744e9abec680b341fc542e0d42e06a1c2ac6ec4b3796be97152d2eb2b190",
+    "core/clients.py": "b10da97f1c15204362c407d52ae69ab183f8e4fe3c1b2a06af7d9707379a106b",
+    "core/context.py": "d28291f8870b05493960925f0f15874952396ff32ac140da717d2e0c0695d435",
+    "core/ddl.py": "b488c23db1bcabaf2f593ad69821c382c03a97e0f0a7b9c4abb705c7caae6ac2",
+    "core/dialects.py": "a7f3ac697dbc613d2366702d1af312c1c0c25f85f32294bfcd4ee84ccdec4b51",
+    "core/engines.py": "a3e38bf055898e3efb0b7dabeae4c963a58bef71f1dda2bf6555a1c9c1190819",
+    "core/formats.py": "68923bfcae15fbb498f6b95f30588c5ebeea5487fa34bfc5c478ff0eb4b9800b",
+    "core/gates.py": "59e1a39b3418392c0b1d2419ea8d8d8994cd85f66df5cde6d2f89638cad1d130",
+    "core/knowledge_ingest.py": "8d89ea0c78508e277f18ae0952ab7fd5ff453bd4ee435c4c8fa33a8842a2b0e6",
+    "core/ov_knowledge.py": "73d8b7071f9e0c1de040a79036f3b69bad71e086efb4b32ffe7711ef38956d94",
+    "core/preflight.py": "d5890c582c5d9330b3f2352764d8196f71d162ee6049419dcae1847cb1d1c50b",
+    "core/schedulers.py": "a4694aa0674bfb3ce870defe5f1ef3bf19cb55826b8d5344195a90ac51cd7001",
+    "core/spec.py": "a2d9668c2e9bc3d27c88ce0923961256cd9b6c43fd43f36a71a26942567050e1",
+    "core/sql_platforms.py": "86f5ad8ce5aceb2ea811261fc835b2ebc257ac5b39cbed4d9046ca96733dbd32",
+    "core/state.py": "5081acde14c7cc1d7c814717eb43793d451d486e4889040e937b108e09064b1b",
+    "core/validators.py": "c1c6f69bea0718bc7bb27ec73d1a0e58cbc603cb1bde63ee640b964136bcb183",
+    "ddp.py": "e7217663e72f8209f5b5293b862ff570a0065f0dfbffe8355ac57f0859a7e990",
+    "templates/AGENTS.ddp.md": "44e7d5ca9b62dbba2f16ed6c4cd3b16a05d60315f169fcfc7ab6e7de9689a9d2",
+    "templates/CLAUDE.ddp.md": "37be274d4f848273c91a7130ec466d9d893e53862848e9c57f71773472313440",
+    "templates/platform.example.json": "ad7bdf2e879eee1160061f533857be5cb56bc234186b141e4f309528b3c227fc",
+    "templates/settings.json": "4d76d4b1730f472e06d88dd88f6602c4bf7e8e59dca6e79d1d0517aecb9ad01b",
+    "ui/__init__.py": "9aaa3bdae18393c24ef1aa1d7538a8f56800757117d28104612b97ebe167ce1d",
+    "ui/__main__.py": "f015be25af52777cd60ec6488de785f01dc8f67c6a87b7a907e8a1b2e5728755",
+    "ui/progress.py": "5212855e88019082bf3f1828aff82825710660fe740eb39571ea6d196eb6c48f",
+    "ui/render.py": "ec8221f695d4998a04b213f3acd3959217c266d091b0c9375683442c447066a8",
+    "ui/server.py": "c897b23dc4fe604d02fe1f97ece17ef9d28c1fb8c7892bd56e0fcd63d94fa441"
+  }
+}

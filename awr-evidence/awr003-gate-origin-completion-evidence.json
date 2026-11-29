@@ -1,0 +1,16 @@
+{
+  "work_item_key": "AWR-003",
+  "external_key": "awr003-gate-origin-completion",
+  "evidence_type": "verification_report",
+  "level": "locally_verified",
+  "summary": "AWR-003 completion report: 环境类异常归 environment、实现问题归 implementation，计数分开",
+  "locator": "awr-evidence/awr003-completion.json",
+  "sha256": "10d1ca2b1e9b778c421c5cff3bd8574a083ec9cc68f00ecf0c905b2f011ea751",
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "command": "~\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_awr_borrow.py -q -k \"env_failure or regression_engine_down or epoch or gate_counts\"",
+  "scope": [
+    "tests/test_awr_borrow.py",
+    "engine/core"
+  ],
+  "verified_at": 1795920877806
+}

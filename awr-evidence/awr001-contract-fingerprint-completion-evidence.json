@@ -1,0 +1,16 @@
+{
+  "work_item_key": "AWR-001",
+  "external_key": "awr001-contract-fingerprint-completion",
+  "evidence_type": "verification_report",
+  "level": "locally_verified",
+  "summary": "AWR-001 completion report: 改备注段落时指纹不变、改口径区段时指纹变；两条回归路径均有用例覆盖",
+  "locator": "awr-evidence/awr001-completion.json",
+  "sha256": "8c88ff73fe9e540806af7976c2f3c7f09097ca8d6bbe63d8d4edfbd2053fd007",
+  "source_sha": "c17544375b27618f6f1a5e60b0e54678cd3df8a22fc817180350abf03fc31a88",
+  "command": "~\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_awr_borrow.py -q -k \"contract_section_only or fallback_warns or regression_notes_vs_contract\"",
+  "scope": [
+    "tests/test_awr_borrow.py",
+    "engine/core"
+  ],
+  "verified_at": 1795920875545
+}
