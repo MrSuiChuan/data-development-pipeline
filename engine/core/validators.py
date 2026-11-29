@@ -819,7 +819,7 @@ def sql_compliance_check(
             )
 
     # --- soft rules 10-17 ------------------------------------------------
-    if re.search(r"\bfrom\b", upper) and not re.search(r"\bwhere\b", upper):
+    if re.search(r"\bfrom\b", upper, re.IGNORECASE) and not re.search(r"\bwhere\b", upper, re.IGNORECASE):
         issues.append(Issue("sql.compliance.no_filter_warn", phase, "WARN", "无 WHERE 过滤（大表扫描风险）", rule=10, file=filename))
     lines = text.splitlines()
     long_lines = [i + 1 for i, line in enumerate(lines) if len(line) > 180]
@@ -830,7 +830,7 @@ def sql_compliance_check(
     nested = len(re.findall(r"\bSELECT\b", upper, re.IGNORECASE))
     if nested >= 4 and "WITH " not in upper and "WITH" not in upper:
         issues.append(Issue("sql.compliance.no_cte", phase, "WARN", "多层子查询建议改写为 CTE", rule=13, file=filename))
-    if re.search(r"\bgroup\s+by\b", upper) and not re.search(r"\b(?:count|sum|avg|min|max)\b", upper, re.IGNORECASE):
+    if re.search(r"\bgroup\s+by\b", upper, re.IGNORECASE) and not re.search(r"\b(?:count|sum|avg|min|max)\b", upper, re.IGNORECASE):
         issues.append(Issue("sql.compliance.group_no_agg", phase, "WARN", "GROUP BY 无聚合函数？请核对语义", rule=14, file=filename))
     if not annotations.get("table") and target:
         issues.append(Issue("sql.compliance.no_table_annotation", phase, "WARN", "建议加 -- table: 注解", rule=15, file=filename))
