@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from . import context
+from . import ticket_source
 
 SDS_STATUS_NONE = "none"
 SDS_IN_PROGRESS = "in_progress"
@@ -88,11 +89,18 @@ class StateError(RuntimeError):
 
 
 class Pipeline:
-    """Thin wrapper around ``_state.json`` plus transition rules."""
+    """Thin wrapper around the ticket state, plus transition rules.
+
+    状态的权威来源是 ``tickets/<id>/ticket-state.json``（进版本库、可 review），
+    ``.data-dev/tickets/<id>/_state.json`` 只是可重建的投影。读优先源文件，
+    源缺失时回落投影以兼容老项目；写一律先写源、再重建投影。
+    """
 
     def __init__(self, directory: Path, ticket_id: Optional[str] = None):
         self.directory = Path(directory)
-        self.state = context.load_json(context.state_path(self.directory))
+        self.ticket_id = str(ticket_id or self.directory.name)
+        self.root = ticket_source.project_root_of(self.directory)
+        self.state = ticket_source.load(self.root, self.ticket_id)
         if not isinstance(self.state, dict):
             self.state = {}
 
@@ -108,14 +116,14 @@ class Pipeline:
     ) -> "Pipeline":
         context.ensure_dir(directory)
         state = default_state(ticket_id, title, description_md, ticket_hash)
-        context.write_json(context.state_path(directory), state)
-        pipeline = cls(directory)
+        ticket_source.save(ticket_source.project_root_of(directory), ticket_id, state)
+        pipeline = cls(directory, ticket_id)
         pipeline.refresh_context_md()
         return pipeline
 
     def save(self) -> None:
-        self.state["ticket"] = self.state.get("ticket") or self.directory.name
-        context.write_json(context.state_path(self.directory), self.state)
+        self.state["ticket"] = self.state.get("ticket") or self.ticket_id
+        ticket_source.save(self.root, self.ticket_id, self.state)
         self.refresh_context_md()
 
     def exists(self) -> bool:

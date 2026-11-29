@@ -77,7 +77,16 @@ class LifecycleCase(unittest.TestCase):
 
     # --- 工具 -----------------------------------------------------------
     def save_state(self) -> None:
-        self.state_path.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+        """把夹具改过的状态写回**源文件**，并同步投影。
+
+        状态真相是 ``tickets/<id>/ticket-state.json``；只改 ``_state.json`` 会被
+        引擎无视（这正是 0.1.0 的语义：投影可重建、不可手改）。
+        """
+        text = json.dumps(self.state, ensure_ascii=False, indent=2)
+        source = self.root / "tickets" / TICKET / "ticket-state.json"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(text, encoding="utf-8")
+        self.state_path.write_text(text, encoding="utf-8")
 
     def write(self, rel: str, text: str) -> None:
         path = self.req / rel

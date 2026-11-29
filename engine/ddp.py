@@ -24,7 +24,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core import clients, context, ddl, engines, gates, knowledge_ingest, preflight, spec, state, validators  # noqa: E402
+from core import clients, context, ddl, engines, gates, knowledge_ingest, preflight, spec, state, ticket_source, validators  # noqa: E402
 from core.state import Pipeline  # noqa: E402
 
 # Windows 上 stdout/stderr 被重定向（管道、写文件、CI）时用 cp1252/cp936，
@@ -314,6 +314,22 @@ def verb_ticket(flags: Dict[str, str]) -> None:
         emit({"ok": verified, "result": result, "reason": reason})
         if not verified:
             sys.exit(2)
+    elif sub in ("sync", "verify-source", "migrate"):
+        items = ticket_source.list_ticket_ids(ROOT) if flags.get("all") or sub == "migrate" else [tid]
+        if sub == "migrate":
+            results = [ticket_source.migrate(ROOT, item, overwrite="overwrite" in flags) for item in items]
+        elif sub == "sync":
+            results = [ticket_source.sync(ROOT, item) for item in items]
+        else:
+            results = [ticket_source.verify(ROOT, item) for item in items]
+        # verify-source 是只读报告：不一致是结论（in_sync=false），只有「没法检查」才算失败。
+        if sub == "verify-source":
+            failed = [r for r in results if r.get("gate")]
+        else:
+            failed = [r for r in results if not r.get("ok")]
+        emit({"ok": not failed, "ticket": tid, "results": results})
+        if failed:
+            sys.exit(1)
     else:
         print(__verbs_help())
 
@@ -321,7 +337,7 @@ def verb_ticket(flags: Dict[str, str]) -> None:
 def _first_positional() -> str:
     for token in sys.argv[1:]:
         if not token.startswith("-"):
-            if token in ("create", "show", "comments", "verify-latest", "add", "add-comment"):
+            if token in ("create", "show", "comments", "verify-latest", "sync", "verify-source", "migrate", "add", "add-comment"):
                 return token
     return ""
 
@@ -1861,6 +1877,9 @@ verbs:
   setup [--mode mock|live]
   ticket create --title ... --description ... | --description-file <f> [--force]
   ticket show|comments|verify-latest [--ticket <id>]
+  ticket sync [--ticket <id>] --all     # 按源文件重建 _state.json 投影
+  ticket verify-source [--ticket <id>]  # 比对源与投影，列出不一致字段（只读）
+  ticket migrate [--all] [--overwrite]  # 把已有工单的投影迁成源文件
   comment add --ticket <id> --anchor <a> --content ... | --file <f>
   sds enter --mode verify|generate        # P1 入口（状态机 enter_sds）
   sds validate [--confirm] | render | build-comment | bridge | backfill-resolve --action synced|declined | review --action refresh|supply
