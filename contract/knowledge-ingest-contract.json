@@ -1,0 +1,118 @@
+{
+  "contract": "knowledge-ingest",
+  "version": 1,
+  "owner": "knowledge-base-plugin",
+  "note": "知识库收录请求的跨仓契约。改动必须同步到 realtime-data-plugin 与 data-development-pipeline 的 contract/ 目录（tools/sync_contract.py），三仓都用 conformance 测试盯着漂移。",
+  "ingest": {
+    "required": [
+      "source_plugin",
+      "task_id",
+      "task_status",
+      "domain",
+      "table_id",
+      "basic_info",
+      "business_context",
+      "calibers",
+      "faq",
+      "keywords",
+      "source_artifacts"
+    ],
+    "optional": [
+      "columns",
+      "artifact_root",
+      "consumer_root",
+      "ddl_sql",
+      "schedule",
+      "partition",
+      "source_snapshot_at"
+    ],
+    "source_plugins": [
+      "data-development-plugin",
+      "realtime-data-plugin"
+    ],
+    "success_statuses": [
+      "finished",
+      "delivered",
+      "published",
+      "success",
+      "已完成",
+      "已交付",
+      "已发布"
+    ],
+    "patterns": {
+      "domain": "^[A-Za-z0-9_-]+$",
+      "table_id": "^[A-Za-z0-9_]+$"
+    },
+    "types": {
+      "source_plugin": "string",
+      "task_id": "string",
+      "task_status": "string",
+      "domain": "string",
+      "table_id": "string",
+      "basic_info": "object",
+      "columns": "array",
+      "business_context": "string",
+      "calibers": "array",
+      "faq": "array",
+      "keywords": "array",
+      "source_artifacts": "array",
+      "ddl_sql": "string",
+      "schedule": "object",
+      "partition": "object",
+      "artifact_root": "string",
+      "consumer_root": "string",
+      "source_snapshot_at": "string"
+    },
+    "non_empty": [
+      "task_id",
+      "domain",
+      "table_id",
+      "basic_info",
+      "business_context",
+      "calibers",
+      "faq",
+      "keywords",
+      "source_artifacts"
+    ],
+    "faq_item_keys": [
+      "q",
+      "a"
+    ]
+  },
+  "consumer_index_candidates": [
+    ".data-dev/kb/index.json",
+    ".rtd/kb/index.json",
+    ".data-dev/mock/kb/index.json",
+    ".rtd/mock/kb/index.json"
+  ],
+  "placeholder": {
+    "gate": "auto_ingest_placeholder",
+    "tokens": [
+      "待补",
+      "待补充",
+      "TODO",
+      "FIXME",
+      "XXX",
+      "lorem ipsum"
+    ],
+    "phrases": [
+      "本次任务未声明字段映射",
+      "本次自动收录未提供",
+      "未填写",
+      "待确认",
+      "N/A"
+    ],
+    "rule": "发送方不许把占位文字当字段发出来；没有值就不发这个键，让接收方渲染成「未收录…请人工补充」。"
+  },
+  "doc_sections": [
+    "1 基础身份",
+    "2 业务语境",
+    "3 字段语义",
+    "4 上游口径",
+    "5 SQL 约束",
+    "6 JOIN 关系",
+    "7 FAQ",
+    "8 质量 SLA",
+    "9 检索关键词"
+  ]
+}

@@ -414,7 +414,6 @@ def build_request(root: Path, ticket: str) -> Dict[str, Any]:
         "business_context": business_context,
         "columns": columns,
         "calibers": calibers,
-        "ddl_sql": ddl_text or "-- 本次自动收录未提供 DDL",
         "faq": [
             {"q": "这张表解决什么问题？", "a": business_context[:300]},
             {"q": "验收口径是什么？", "a": acceptance[:300]},
@@ -424,6 +423,9 @@ def build_request(root: Path, ticket: str) -> Dict[str, Any]:
         "schedule": {"task_name": table_id, "cron": _schedule(task_text)},
         "partition": partition,
         "source_artifacts": artifacts,
+        # 拿不到的值不发这个键，而不是发一句占位。占位文字一旦进了知识库，下游会当事实
+        # 引用它，而且下次没人分得清那是「没填」还是「真的没有」。
+        **({"ddl_sql": ddl_text} if ddl_text else {}),
         # 这两个是**功能性字段**，不是展示用元数据：知识库插件拿 artifact_root 定位任务产物、
         # 拿 consumer_root 决定消费索引同步到哪个项目。必须保持绝对路径（实测改成相对路径会
         # 让 ingest 找不到产物、消费索引也同步错位置）。
