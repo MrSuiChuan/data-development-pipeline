@@ -19,7 +19,7 @@
     "core/state.py": "9c5fb2906c656d5e6e2a91c5bd3071a78fe9516e0ba491d8f7596482bdeff548",
     "core/ticket_source.py": "8c9b81f00789a590b7de4f49af4d388a8c42420ea32e72a415768ac0623e7294",
     "core/validators.py": "b0d7eda34cf0d7c150fc4000cb34aeab2a55837dc0c44fc8e7a77b2fcdf4d112",
-    "ddp.py": "2d6037ac561cd8cd34aa89ff4f135e0bb1d44d87c3281d2d8d7daea4892e2da6",
+    "ddp.py": "3f0fcc4bf57cc85448812986e0bd313d35943a13b61dc81ef3be478a826047d2",
     "templates/AGENTS.ddp.md": "44e7d5ca9b62dbba2f16ed6c4cd3b16a05d60315f169fcfc7ab6e7de9689a9d2",
     "templates/CLAUDE.ddp.md": "37be274d4f848273c91a7130ec466d9d893e53862848e9c57f71773472313440",
     "templates/platform.example.json": "ad7bdf2e879eee1160061f533857be5cb56bc234186b141e4f309528b3c227fc",

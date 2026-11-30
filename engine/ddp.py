@@ -234,12 +234,34 @@ def require_pipeline(tid: str, req: Path) -> "Pipeline":
     return pipeline
 
 
+def ensure_kb_index(root: Path) -> str:
+    """建空的消费端知识索引，返回相对路径（已存在就原样返回）。
+
+    生产端（知识库插件）按设计只写**已存在**的索引；消费方不建就永远同步不上。
+    位置固定在 `.data-dev/kb/index.json`，与知识库插件的候选表对齐。
+    """
+    target = root / context.APP_DIR_NAME / "kb" / "index.json"
+    relative = target.relative_to(root).as_posix()
+    if not target.is_file():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps({"documents": []}, ensure_ascii=False, indent=2) + "\n")
+    return relative
+
+
 def verb_setup(flags: Dict[str, str]) -> None:
     # 没有 --mode 就不改已有配置的 mode（否则在 live 项目里跑一次 setup 会被打回 mock）
     mode = flags.get("mode")
     root = context.ensure_app_dir(ROOT, mode=mode)
     effective = str(context.load_config(root).get("mode") or "mock")
-    print(json.dumps({"ok": True, "root": str(root), "mode": effective}, ensure_ascii=False))
+    # 消费端自己声明知识索引存在：生产端只写已存在的索引，两边都不建就永远同步不上。
+    kb_index = ensure_kb_index(root)
+    print(
+        json.dumps(
+            {"ok": True, "root": str(root), "mode": effective, "kb_index": kb_index},
+            ensure_ascii=False,
+        )
+    )
 
 
 def verb_engine(flags: Dict[str, str]) -> None:
